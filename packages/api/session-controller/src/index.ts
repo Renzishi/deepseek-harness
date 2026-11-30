@@ -16,6 +16,7 @@ import type { SessionObservation } from '@deepseek-ai/dsh-session-query'
 import { Remote, RemoteError, TypertRemoteService, principalOf } from '@deepseek-ai/dsh-typert-protocol'
 import { canonicalClientTimeZone } from '@deepseek-ai/dsh-util-time'
 import { assertNever } from '@deepseek-ai/dsh-util-values'
+import { normalizeHostFilePath } from '@deepseek-ai/dsh-workspace'
 import type {} from '@deepseek-ai/dsh-api-remote-access'
 import {
   ApiSessionAgentController,
@@ -396,7 +397,8 @@ export class SessionController extends TypertRemoteService {
   private async verifyDesktopPath(path: string, signal: AbortSignal): Promise<string> {
     if (path.length === 0) throw new RemoteError('gateway/bad-request', 'A non-empty file path is required', {})
     signal.throwIfAborted()
-    const hostPath = resolve(path)
+    // A model-spelled Windows path (`/D:/x`) folds to its drive spelling on the Host.
+    const hostPath = resolve(normalizeHostFilePath(path))
     const { fs } = this.ctx
     const mapped = fs.processPathFromHostPath(hostPath)
     if (mapped === undefined || fs.processPath(await fs.resolve(mapped, { signal })) !== hostPath) {

@@ -45,6 +45,14 @@ describe('workspaceFiles.list — the happy path', () => {
     expect(listing.entries).toEqual([])
   })
 
+  it.runIf(process.platform === 'win32')('folds a model-spelled drive path with a stray leading slash', async () => {
+    await mkdir(join(workspace, 'src'))
+    // The model spells Windows paths POSIX-style: `/<drive letter>/...`.
+    const listing = await endpoint().list(harness.scope, `/${workspace}`, signal())
+    expect(listing.path).toBe('')
+    expect(listing.entries).toEqual([{ name: 'src', type: 'directory' }])
+  })
+
   it('reports a nested directory as its `/`-joined path relative to the root, decoded', async () => {
     await mkdir(join(workspace, 'src', 'my dir', '子目录'), { recursive: true })
     await writeFile(join(workspace, 'src', 'my dir', '子目录', 'a.ts'), '', 'utf8')

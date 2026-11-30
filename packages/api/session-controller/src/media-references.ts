@@ -12,6 +12,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-connection'
 import type {} from '@deepseek-ai/dsh-attachment'
 import { FsError, type FileSystem } from '@deepseek-ai/dsh-fs'
+import { normalizeHostFilePath } from '@deepseek-ai/dsh-workspace'
 import mime from 'mime-types'
 
 const BASE_HEADERS = {
@@ -29,9 +30,11 @@ async function serveFile(request: Request, fs: FileSystem, maxBytes: number): Pr
   const params = new URL(request.url).searchParams
   const path = params.get('path')
   if (path === null || path.length === 0) return fail(400, 'missing path')
-  if (path.includes('\0') || !isAbsolute(path)) return fail(400, 'absolute path required')
+  // A model-spelled Windows path (`/D:/x`) folds to its drive spelling on the Host.
+  const hostPath = normalizeHostFilePath(path)
+  if (hostPath.includes('\0') || !isAbsolute(hostPath)) return fail(400, 'absolute path required')
   try {
-    const target = await fs.resolve(path, { signal: request.signal })
+    const target = await fs.resolve(hostPath, { signal: request.signal })
     const info = await fs.stat(target, request.signal)
     if (info === undefined) return fail(404, 'not found')
     if (info.type !== 'file') return fail(403, 'not a regular file')

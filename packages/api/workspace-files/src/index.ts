@@ -35,6 +35,7 @@ import type {} from '@deepseek-ai/dsh-session-projection-cache'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Remote, RemoteError, TypertRemoteService, type TypertLookup } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-working-directory'
+import { normalizeHostFilePath } from '@deepseek-ai/dsh-workspace'
 import { WorkspaceChangeFeed } from './changes.ts'
 import { workspaceDescent } from './descent.ts'
 import { searchWorkspace, type SearchLimits } from './search.ts'
@@ -432,7 +433,7 @@ export class WorkspaceFiles extends TypertRemoteService {
    */
   @Remote({ mode: 'stream' })
   changes(workspaceFileScope: WorkspaceFileScope, path: string, signal: AbortSignal): AsyncIterable<WorkspaceFileWatchFrame> {
-    return this.feed.follow(workspaceFileScope.workspaceRoot, path, signal)
+    return this.feed.follow(workspaceFileScope.workspaceRoot, normalizeHostFilePath(path), signal)
   }
 
   private async relativePath(scope: WorkspaceFileScope, baseFile: string, path: string, signal: AbortSignal): Promise<string> {
@@ -482,6 +483,8 @@ export class WorkspaceFiles extends TypertRemoteService {
     signal: AbortSignal,
   ): Promise<{ root: FsTarget; workspaceRoot: string; entry: FsPathInfo }> {
     if (path.length === 0) throw new RemoteError('gateway/bad-request', 'path is required', {})
+    // A model-spelled Windows path (`/D:/x`) folds to its drive spelling on the Host.
+    path = normalizeHostFilePath(path)
     const { workspaceRoot } = workspaceFileScope
     const root = await this.ctx.fs.resolve(workspaceRoot, { signal })
     // Gate on the path itself before anything follows it.
@@ -502,6 +505,7 @@ export class WorkspaceFiles extends TypertRemoteService {
   private async confine(
     root: FsTarget, workspaceRoot: string, path: string, signal: AbortSignal,
   ): Promise<{ target: FsTarget; workspacePath: string }> {
+    path = normalizeHostFilePath(path)
     const target = await this.ctx.fs.resolve(path, { cwd: workspaceRoot, signal })
     if (this.ctx.fs.contains(root, target)) {
       return { target, workspacePath: workspacePathOf(this.ctx.fs.fileUrl(root), this.ctx.fs.fileUrl(target)) }
@@ -523,6 +527,7 @@ export class WorkspaceFiles extends TypertRemoteService {
     path: string,
     signal: AbortSignal,
   ): Promise<{ target: FsTarget; info: FsInfo }> {
+    path = normalizeHostFilePath(path)
     const { workspaceRoot, entry } = await this.inspect(workspaceFileScope, path, signal)
     if (entry.type !== 'file') {
       throw new RemoteError('workspace-file/not-regular-file', `"${path}" is a ${entry.type}`, { path, kind: entry.type })

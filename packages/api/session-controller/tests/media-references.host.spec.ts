@@ -195,6 +195,16 @@ describe('SessionMediaReferences /api/file', () => {
     expect((await route.call(join(root, 'frames.png'))).status).toBe(403)
   })
 
+  it.runIf(process.platform === 'win32')('folds a model-spelled drive path with a stray leading slash before serving', async () => {
+    const route = await mount()
+    const path = join(root, 'folded.png')
+    await writeFile(path, PNG_BYTES)
+    // The model spells Windows paths POSIX-style: `/<drive letter>/...`.
+    const response = await route.call(`/${path}`)
+    expect(response.status).toBe(200)
+    expect(await responseBytes(response)).toEqual(PNG_BYTES)
+  })
+
   it('reads files and symlink targets outside the default cwd without a workspace registry', async () => {
     const route = await mount()
     const outside = await mkdtemp(join(tmpdir(), 'dsh-media-outside-'))

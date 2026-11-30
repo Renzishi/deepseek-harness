@@ -21,7 +21,7 @@ import WorkspaceRegistry, {
   WorkspaceOrderInvalidError,
 } from '../src/index.ts'
 import type { WorkspaceDomainState, WorkspaceRecord } from '../src/index.ts'
-import { defaultWorkspaceTitle, fullyQualifiedWorkspacePath } from '../src/paths.ts'
+import { defaultWorkspaceTitle, fullyQualifiedWorkspacePath, normalizeHostFilePath } from '../src/paths.ts'
 import * as workspacePaths from '../src/paths.ts'
 
 const DOMAIN_VERSION = 2
@@ -379,6 +379,20 @@ describe('WorkspaceRegistry create and lookup', () => {
     expect(defaultWorkspaceTitle('/', 'linux')).toBe('/')
     expect(defaultWorkspaceTitle('/work', 'darwin')).toBe('work')
     expect(fullyQualifiedWorkspacePath('work', 'linux')).toBe(false)
+  })
+
+  it('folds a stray leading slash off Windows drive paths only on win32', () => {
+    expect(normalizeHostFilePath('/D:/x/a.ts', 'win32')).toBe('D:/x/a.ts')
+    expect(normalizeHostFilePath('/D:\\x\\a.ts', 'win32')).toBe('D:\\x\\a.ts')
+    expect(normalizeHostFilePath('/d:/x/a.ts', 'win32')).toBe('d:/x/a.ts')
+    // Non-drive spellings are untouched on win32.
+    expect(normalizeHostFilePath('/work/x.ts', 'win32')).toBe('/work/x.ts')
+    expect(normalizeHostFilePath('/dev/null', 'win32')).toBe('/dev/null')
+    expect(normalizeHostFilePath('D:/x.ts', 'win32')).toBe('D:/x.ts')
+    expect(normalizeHostFilePath('\\\\server\\share', 'win32')).toBe('\\\\server\\share')
+    // A literal `D:` directory at the POSIX root stays intact.
+    expect(normalizeHostFilePath('/D:/x/a.ts', 'linux')).toBe('/D:/x/a.ts')
+    expect(normalizeHostFilePath('/D:/x/a.ts', 'darwin')).toBe('/D:/x/a.ts')
   })
 
   it('creates newest-first and idempotently reuses a canonical path without retitling', async () => {

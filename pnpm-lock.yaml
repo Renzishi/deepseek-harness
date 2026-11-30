@@ -2153,6 +2153,9 @@ importers:
       '@deepseek-ai/dsh-util-ripgrep':
         specifier: workspace:*
         version: link:../../util/ripgrep
+      '@deepseek-ai/dsh-workspace':
+        specifier: workspace:*
+        version: link:../../workspace/workspace
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery

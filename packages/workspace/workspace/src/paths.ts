@@ -23,6 +23,23 @@ export function fullyQualifiedWorkspacePath(
 }
 
 /**
+ * Fold a Windows drive path that carries a stray leading slash (`/D:/x`,
+ * `/D:\x`) into the fully qualified spelling the Host accepts. Only applied on
+ * win32, where NTFS forbids `:` in file names, so a drive letter under a bare
+ * `/` root can never be a literal path; POSIX spellings are left untouched.
+ * @param path - the path as received from the client or the model.
+ * @param platform - Host platform; injectable for deterministic path tests.
+ * @returns the fully qualified spelling on win32, otherwise the input unchanged.
+ */
+export function normalizeHostFilePath(
+  path: string,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  if (platform !== 'win32') return path
+  return path.replace(/^\/([A-Za-z]:[\\/])/, '$1')
+}
+
+/**
  * Derive a non-empty default title from a canonical Workspace path.
  * @param path - Canonical Workspace path.
  * @param platform - Host platform; injectable for deterministic path tests.
